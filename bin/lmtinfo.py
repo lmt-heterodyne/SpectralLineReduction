@@ -15,7 +15,7 @@
 #
 #
 
-_version="17-oct-2025"
+_version="14-dec-2026"
 
 _help = """
 Usage: lmtinfo.py OBSNUM
@@ -82,6 +82,8 @@ if "DATA_LMT" in os.environ:
     data_lmt = os.environ["DATA_LMT"]
 else:
     data_lmt = "/data_lmt/"
+
+default_rsr_chassis = 0         #  this assumes this RSR chassis is available
 
 arguments = docopt(_help,options_first=True, version=_version)
 
@@ -700,7 +702,7 @@ def rsr_summary(rsr_file, rc=False):
     # -end  rsr_summary()
 
 
-def nc_find(obsnum, rawnc=False):
+def nc_find(obsnum, rawnc=False, debug=False):
     """ find the raw NC file that belongs to an obsnum
     """
     if obsnum.isnumeric():
@@ -716,7 +718,9 @@ def nc_find(obsnum, rawnc=False):
             slr_summary(fn[0],rc=True)
             sys.exit(0)
         elif len(fn) > 0:
-            print("# lmtinfo: Multiple ifproc? ",fn)
+            print("# lmtinfo: Multiple ifproc? Found ",len(fn))
+            if debug:
+                print("# ",fn)
             sys.exit(1)
 
         # since no SLR found, try RSR
@@ -730,7 +734,9 @@ def nc_find(obsnum, rawnc=False):
             rsr_summary(fn[0], rc=True)
             sys.exit(0)
         elif len(fn) > 4:
-            print("# lmtinfo: Multiple RSR ",fn)
+            print("# lmtinfo: Multiple RSR. Found ",len(fn))
+            if debug:
+                print("# ",fn)
             sys.exit(1)
 
         # since no RSR found, give up
@@ -755,7 +761,7 @@ def rsr_find(newer=None):
     find all RSR
     """
     if newer == None:
-        chassis = 1
+        chassis = default_rsr_chassis
         if chassis < 0:
             globs = '%s/RedshiftChassis?/RedshiftChassis?_*.nc'  % (data_lmt)
         else:
