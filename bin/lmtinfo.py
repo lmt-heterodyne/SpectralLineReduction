@@ -15,7 +15,7 @@
 #
 #
 
-_version="17-oct-2025"
+_version="16-mar-2026"
 
 _help = """
 Usage: lmtinfo.py OBSNUM
@@ -720,7 +720,8 @@ def nc_find(obsnum, rawnc=False):
             sys.exit(1)
 
         # since no SLR found, try RSR
-        globs = '%s/RedshiftChassis?/RedshiftChassis?_*%s*.nc'  % (data_lmt,obsnum)
+        #globs = '%s/RedshiftChassis?/RedshiftChassis?_*%s*.nc'  % (data_lmt,obsnum)
+        globs = '%s/RedshiftChassis?/RedshiftChassis?_*%06d*.nc'  % (data_lmt,int(obsnum))
         # print("# GLOBS rsr:" % globs)
         fn = glob.glob(globs)
         fn.sort(key=os.path.getmtime)
