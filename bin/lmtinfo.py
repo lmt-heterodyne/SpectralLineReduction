@@ -15,7 +15,7 @@
 #
 #
 
-_version="18-dec-2026"
+_version="23-dec-2026"
 
 _help = """
 Usage: lmtinfo.py OBSNUM
@@ -78,12 +78,15 @@ import datetime
 import netCDF4
 from docopt import docopt
 
+default_rsr_chassis = 0         #  this assumes this RSR chassis is available for probing OBSNUM's
+debug = False
+
 if "DATA_LMT" in os.environ:
     data_lmt = os.environ["DATA_LMT"]
 else:
-    data_lmt = "/data_lmt/"
-
-default_rsr_chassis = 0         #  this assumes this RSR chassis is available
+    data_lmt = "/data_lmt/"               # a fall back, should not happen
+if debug:
+    print("# DATA_LMT: ",data_lmt)
 
 arguments = docopt(_help,options_first=True, version=_version)
 
@@ -562,7 +565,7 @@ def rsr_summary(rsr_file, rc=False):
     scannum = nc.variables['Header.Dcs.ScanNum'][0]    
     receiver = b''.join(nc.variables['Header.Dcs.Receiver'][:]).decode().strip()
     instrument = "RSR"
-    # yuck, with the RSR filenameconvention this is the trick to find the chassic
+    # yuck, with the RSR filenameconvention this is the trick to find the chassis
     chassis   = rsr_file[ rsr_file.rfind('/') + 16 ]
     # this is how you'd do it.
     for k in nc.variables.keys():
@@ -702,14 +705,15 @@ def rsr_summary(rsr_file, rc=False):
     # -end  rsr_summary()
 
 
-def nc_find(obsnum, rawnc=False, debug=False):
-    """ find the raw NC file that belongs to an obsnum
+def nc_find(obsnum, rawnc=False):
+    """ find the raw NC file that belongs to an obsnum; return that nc file 
     """
     if obsnum.isnumeric():
         # obsnum=int(obsnum)
         # globs = '%s/ifproc/ifproc_*_%06d_*.nc' % (data_lmt,obsnum)
         globs = '%s/ifproc/ifproc_*_*%s_*.nc' % (data_lmt,obsnum)
-        #print("# GLOBS slr:",globs)
+        if debug:
+            print("# GLOBS slr:",globs)
         fn = glob.glob(globs)
         fn.sort(key=os.path.getmtime)
         if len(fn) == 1:
@@ -726,7 +730,8 @@ def nc_find(obsnum, rawnc=False, debug=False):
         # since no SLR found, try RSR
         #globs = '%s/RedshiftChassis?/RedshiftChassis?_*%s*.nc'  % (data_lmt,obsnum)
         globs = '%s/RedshiftChassis?/RedshiftChassis?_*%06d*.nc'  % (data_lmt,int(obsnum))
-        # print("# GLOBS rsr:" % globs)
+        if debug:
+            print("# GLOBS rsr:", globs)
         fn = glob.glob(globs)
         fn.sort(key=os.path.getmtime)
         if len(fn) > 0 and len(fn) < 5:
@@ -766,12 +771,16 @@ def rsr_find(newer=None):
         if chassis < 0:
             globs = '%s/RedshiftChassis?/RedshiftChassis?_*.nc'  % (data_lmt)
         else:
-            globs = '%s/RedshiftChassis%d/RedshiftChassis%d_*.nc'  % (data_lmt,chassis,chassis)            
+            globs = '%s/RedshiftChassis%d/RedshiftChassis%d_*.nc'  % (data_lmt,chassis,chassis)
+        if debug:
+            print("# rsr_find1 GLOBS=",globs)
         fn = glob.glob(globs)
         fn.sort(key=os.path.getmtime)
         print("# Found %d RSR with %s" % (len(fn),globs))
     else:
-        fn = find_newer('RedshiftChassis1',newer)
+        if debug:
+            print("# rsr_find2 ",newer)
+        fn = find_newer(f'RedshiftChassis{default_rsr_chassis}',newer)
         
     for f in fn:
         # print('RSR',f)
@@ -794,6 +803,8 @@ def seq_find(newer = None):
     """
     if newer == None:
         globs = '%s/ifproc/ifproc_*.nc' % data_lmt
+        if debug:
+            print("seq_find GLOBS",globs)
         fn = glob.glob(globs)
         fn.sort(key=os.path.getmtime)
         print("# Found %d SLR with %s" % (len(fn),globs))
@@ -837,10 +848,8 @@ if len(sys.argv) == 2:
 
     # single obsnum (for SLR or RSR)
     obsnum = sys.argv[1]
-    nc_find(obsnum)
+    nc_find(obsnum)        # ignore return rawnc?
     
-
-
     # replacement for $DATA_LMT
     if sys.argv[1] == 'data':
         print(header)
@@ -857,7 +866,7 @@ if len(sys.argv) == 2:
         data_lmt = sys.argv[1]
         print(header)
     else:
-        print("no more valid options")
+        print("no valid or incomplete option, check with -h")
         sys.exit(1)
 
     rsr_find()
@@ -879,8 +888,10 @@ elif len(sys.argv) == 3:
 
     # newer than an obsnum for incremental build
     if sys.argv[1] == "new":
-        obsnum = sys.argv[2]
+        obsnum = sys.argv[2]   # this better be an integer
         rawnc = nc_find(obsnum, rawnc=True)
+        if debug:
+            print("# nc_find:  ",rawnc)
         rsr_find(newer=rawnc)
         seq_find(newer=rawnc)        
         sys.exit(0)
